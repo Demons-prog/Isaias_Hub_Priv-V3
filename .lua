@@ -676,9 +676,9 @@ local function DoRebirthLoop(flagKey, usePacks, fast)
             local _, before = GetStats()
             local rEvents = RS:FindFirstChild("rEvents")
             local rr = rEvents and rEvents:FindFirstChild("rebirthRemote")
-            if not rr then
+             if not rr then
     task.wait(1)
-else
+                else
     local attempts = 0
     repeat
         pcall(function() rr:InvokeServer("rebirthRequest") end)
