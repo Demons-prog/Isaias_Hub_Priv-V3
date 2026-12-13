@@ -1071,7 +1071,7 @@ end
 
 -- === UI (pestañas) ===
 local Window
-pcall(function()
+local okW, errW = pcall(function()
     Window = library:CreateWindow({
         Title = "ISAÍAS HUB PRIV v2",
         Subtitle = "Créditos: Isaías | Elerium v2",
@@ -1079,6 +1079,7 @@ pcall(function()
         Size = UDim2.fromOffset(620, 480),
     })
 end)
+if not okW then warn("[Hub] CreateWindow falló: " .. tostring(errW)) end
 
 local function SafeCall(fn, ...)
     local ok, res = pcall(fn, ...)
