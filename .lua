@@ -1,21 +1,10 @@
 --==================================================
--- ISAÍAS HUB PRIV v2 (ELERIUM) - Optimizado
+-- ISAÍAS HUB PRIV v2 (ELERIUM) - Corregido + Fast Rebirth mejorado
 -- UI: Elerium v2 | Créditos: Isaías
-
--- ÍNDICE (busca el título con Ctrl+F)
---   JUEGO / ESTADO / CARGAR ELERIUM / UTILIDADES
---   REPS · PETS · PET/AURA 2x · FAST PUNCH · BOSSES · REBIRTH
---   JUGADORES / KILL · CONTADOR DE RENAS · EVENTO DE NAVIDAD
---   BARRAS DE VIDA · ANTI LAG · VENTANA ARRASTRABLE · CALCULADORA
---   TELEPORT A PORTALES · GIMNASIO CERO · OPTIMIZAR RENDIMIENTO
---   UI (pestañas) · CONEXIONES y bucles
-
--- Los módulos nuevos usan una sola tabla cada uno (PORTAL, GYM, PERF)
--- para mantener el orden y no pasar el límite de variables locales de Lua.
 --==================================================
 
 local env = (getgenv and getgenv()) or _G
-if env.IsaiasHubDestroy then pcall(env.IsaiasHubDestroy) end -- evita cargas duplicadas
+if env.IsaiasHubDestroy then pcall(env.IsaiasHubDestroy) end
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -32,14 +21,11 @@ local StarterGui = game:GetService("StarterGui")
 local HttpService = game:GetService("HttpService")
 local player = Players.LocalPlayer
 
--- === JUEGO ===
 local MUSCLE_LEGENDS_PLACE_ID = 3623096087
-
-if game.PlaceId ~= MUSCLE_LEGENDS_PLACE_ID then
+if game.PlaceId \~= MUSCLE_LEGENDS_PLACE_ID then
     return warn("[Hub] Solo funciona en Muscle Legends.")
 end
 
--- === ESTADO ===
 local State = {
     Alive = true,
     AutoRepFarm = false, RepMode = "normal",
@@ -49,7 +35,7 @@ local State = {
     BossSelection = { Boss1 = true, Boss2 = true, Boss3 = true, Boss4 = true, Boss5 = true, RainbowBoss = true },
     AutoFarmingNormal = false, AutoFarmingRebirth = false, FastRebirth = false,
     AutoKill = false, AutoWhitelistFriends = true,
-    AutoKillWhitelist = {}, -- por UserId
+    AutoKillWhitelist = {},
     FastPunch = false, SpamPack = false, SpamPackType = "dano", ShowHealth = false,
     RebirthBoost = true, BoostTerms = {}, AntiLag = false,
     ShowOwnHP = true, ShowBossHP = false,
@@ -64,8 +50,6 @@ local State = {
 local Connections = {}
 local function Track(c) table.insert(Connections, c); return c end
 
--- === CARGAR ELERIUM ===
--- Consejo: reemplaza "main" por el hash de un commit para fijar la versión.
 local library
 for _, url in ipairs({
     "https://raw.githubusercontent.com/memejames/elerium-v2-ui-library/main/Library",
@@ -84,7 +68,6 @@ local function Notify(titulo, texto)
     end)
 end
 
--- === UTILIDADES (con caché) ===
 local cache = { hrp = nil, hum = nil }
 
 local function GetCharacter() return player.Character end
@@ -112,7 +95,7 @@ end
 local SUFFIX = { K = 1e3, M = 1e6, B = 1e9, T = 1e12 }
 local function ToNum(v)
     if type(v) == "number" then return v end
-    if type(v) ~= "string" then return tonumber(v) or 0 end
+    if type(v) \~= "string" then return tonumber(v) or 0 end
     local clean = v:gsub(",", "")
     local n = tonumber(clean)
     if n then return n end
@@ -122,7 +105,7 @@ local function ToNum(v)
     return 0
 end
 
-local function GetStats() -- devuelve fuerza, rebirths
+local function GetStats()
     local ls = player:FindFirstChild("leaderstats")
     if not ls then return 0, 0 end
     local s, r = ls:FindFirstChild("Strength"), ls:FindFirstChild("Rebirths")
@@ -130,7 +113,6 @@ local function GetStats() -- devuelve fuerza, rebirths
 end
 local function GetRequiredStrength(reb) return math.floor(5000 + 2500 * reb) end
 
--- Remotes en caché
 local RemoteCache = {}
 local function FindRemote(key, folders, names)
     local r = RemoteCache[key]
@@ -187,17 +169,15 @@ local function EquipWeightOnce()
     end
 end
 
--- Convierte "a, b, c" en un set { ["a"]=true, ... } (minúsculas)
 local function ParseNames(text)
     local set = {}
     for name in string.gmatch(text or "", "[^,]+") do
         local clean = string.lower((name:gsub("^%s+", ""):gsub("%s+$", "")))
-        if clean ~= "" then set[clean] = true end
+        if clean \~= "" then set[clean] = true end
     end
     return set
 end
 
--- === RENDIMIENTO (ping / FPS) ===
 local Perf = { Ping = nil, Fps = 0, Lag = false }
 local pingItem
 local function ReadPing()
@@ -214,12 +194,10 @@ end
 local frames = 0
 Track(RunService.Heartbeat:Connect(function() frames = frames + 1 end))
 
--- === AUTO REP ===
--- Cantidad de reps por tanda y pausa entre tandas (velocidad real aproximada)
 local REP_MODES = {
-    normal = { batch = 55,  delay = 0.05 }, -- ~1100/s
-    fast   = { batch = 100, delay = 0.05 }, -- ~2000/s
-    ultra  = { batch = 100, delay = 0.01 }, -- lo máximo que permita el scheduler
+    normal = { batch = 55,  delay = 0.05 },
+    fast   = { batch = 100, delay = 0.05 },
+    ultra  = { batch = 100, delay = 0.01 },
 }
 
 local repThread = nil
@@ -239,7 +217,7 @@ local function StartAutoRep()
         local nextPing, lag = 0, false
         while State.Alive and State.AutoRepFarm do
             local now = os.clock()
-            if now >= nextPing then -- el ping se revisa cada 0.5s, no en cada tanda
+            if now >= nextPing then
                 nextPing = now + 0.5
                 local p = ReadPing() or 0
                 if p > 500 then lag = true elseif p <= 250 then lag = false end
@@ -256,7 +234,6 @@ local function StartAutoRep()
     end)
 end
 
--- === PETS ===
 local function GetAllPets()
     local out = {}
     local f = player:FindFirstChild("petsFolder")
@@ -273,7 +250,6 @@ local function GetAllPets()
     return out
 end
 
--- Se calcula una sola vez por ciclo en vez de por cada mascota
 local function GetEquippedSet()
     local set = {}
     local eq = player:FindFirstChild("equippedPets")
@@ -364,7 +340,6 @@ local function StartAutoEvo()
     end)
 end
 
--- Equipa hasta "count" mascotas por nombre; no reenvía las que ya están puestas
 local function EquipPetsByName(names, count)
     local folder = player:FindFirstChild("petsFolder")
     local eq = GetEquipRemote()
@@ -389,7 +364,6 @@ local function EquipPetsByName(names, count)
     end
 end
 
--- === CHAOS PACK ===
 local CHAOS_HEALTH = { "Mighty Monster" }
 local CHAOS_DAMAGE = { "Wild Wizard" }
 
@@ -398,10 +372,8 @@ local function EquipChaosPack(tipo)
     elseif tipo == "dano" then EquipPetsByName(CHAOS_DAMAGE, 12) end
 end
 
--- === PET/AURA 2x RENACIMIENTOS ===
 local boostWarned = false
 
--- Equipa hasta "count" pets/auras cuyo nombre (en minúsculas) cumpla matchFn
 local function EquipOwned(matchFn, count)
     local folder = player:FindFirstChild("petsFolder")
     local eq = GetEquipRemote()
@@ -424,7 +396,6 @@ local function EquipOwned(matchFn, count)
     return n, targets
 end
 
--- true si alguno de los pets/auras dados ya figura como equipado
 local function AnyEquipped(list)
     local set = GetEquippedSet()
     for _, p in ipairs(list) do
@@ -433,7 +404,6 @@ local function AnyEquipped(list)
     return false
 end
 
--- Un pet/aura es "de renacimientos" si lo dice el nombre o si su perksFolder tiene un perk con "rebirth"
 local function IsRebirthItem(name, item)
     if string.find(name, "rebirth", 1, true) or string.find(name, "renac", 1, true) then return true end
     local pf = item and item:FindFirstChild("perksFolder")
@@ -445,8 +415,6 @@ local function IsRebirthItem(name, item)
     return false
 end
 
--- Auras (powerUpsFolder): se equipan con equipPowerUpEvent; se confirma con equippedPowerUp.
--- El formato exacto del remote (FireServer("equipPowerUp", aura)) NO está confirmado: si no se equipa, avisa.
 local auraWarned = false
 local function EquipRebirthAura()
     local folder = player:FindFirstChild("powerUpsFolder")
@@ -458,9 +426,9 @@ local function EquipRebirthAura()
         if current and current.Value == aura then return true end
         pcall(function() ev:FireServer("equipPowerUp", aura) end)
         task.wait(0.3)
-        if current and current.Value ~= aura and not auraWarned then
+        if current and current.Value \~= aura and not auraWarned then
             auraWarned = true
-            Notify("Rebirth", "Encontré un aura de renacimientos pero el juego no la equipó (formato del remote sin confirmar).")
+            Notify("Rebirth", "Encontré un aura de renacimientos pero el juego no la equipó.")
         end
         return true
     end
@@ -476,8 +444,6 @@ local function EquipRebirthAura()
     return false
 end
 
--- Automático: equipa cualquier pet/aura de renacimientos (hasta 12 pets). Sin opciones.
--- Reintenta hasta 3 veces y espera a que el juego los marque como equipados antes de seguir.
 local function EquipRebirthBoost()
     local found = 0
     for _ = 1, 3 do
@@ -491,19 +457,18 @@ local function EquipRebirthBoost()
     pcall(function() auraOk = EquipRebirthAura() end)
     if found == 0 and not auraOk and not boostWarned then
         boostWarned = true
-        Notify("Rebirth", "No se encontró ningún pet/aura de renacimientos en tu inventario.")
+        Notify("Rebirth", "No se encontró ningún pet/aura de renacimientos.")
     end
     return found
 end
 
--- === FAST PUNCH / SPAM PACK ===
 local fastPunchRunning = false
 local function StartFastPunch()
     if fastPunchRunning then return end
     fastPunchRunning = true
     task.spawn(function()
         while State.Alive and State.FastPunch do
-            if (Perf.Ping or 0) <= 500 then -- se pausa si hay mucho lag
+            if (Perf.Ping or 0) <= 500 then
                 local ev = GetMuscleEvent()
                 if ev then
                     pcall(function()
@@ -530,7 +495,6 @@ local function StartFastPunch()
     end)
 end
 
--- Mantiene equipado el pack elegido (Daño o Vida); no reenvía las pets que ya están puestas
 local spamPackRunning = false
 local function StartSpamPack()
     if spamPackRunning then return end
@@ -544,13 +508,8 @@ local function StartSpamPack()
     end)
 end
 
--- === POSICIONES / TAGS ===
+-- ========== POSICIONES (CORREGIDO) ==========
 local function PosOf(inst)
-    if not inst then return nil end
-    if inst:IsA("BasePart") then return inst.Position end
-    if inst:IsA("Attachment") then return inst.WorldPosition end
-    if inst:IsA("Model") then
-        local ok, cf = pcall(function() return inst:GetPlocal function PosOf(inst)
     if not inst then return nil end
     if inst:IsA("BasePart") then return inst.Position end
     if inst:IsA("Attachment") then return inst.WorldPosition end
@@ -600,7 +559,6 @@ local function MakeHitbox(boss)
     return hb
 end
 
--- === ATAQUE / BOSSES ===
 local function AttackTarget(target, hitbox)
     local char = GetCharacter()
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -691,7 +649,7 @@ local function StartBossFarm()
     end)
 end
 
--- === REBIRTH ===
+-- ========== REBIRTH MEJORADO ==========
 local REBIRTH_PACK_PETS = {"Swift Samurai","Omega Overlord","Mythic Boss Pet","Legendary Boss Pet","Rainbow Boss Pet","Zeus Spark","Epic Boss Pet"}
 
 local function DoRebirthLoop(flagKey, usePacks, fast)
@@ -699,33 +657,47 @@ local function DoRebirthLoop(flagKey, usePacks, fast)
         while State.Alive and State[flagKey] do
             if usePacks then pcall(function() EquipPetsByName(REBIRTH_PACK_PETS, 12) end) end
             if State.RebirthBoost then pcall(EquipRebirthBoost) end
-            task.wait(fast and 0.1 or 0.5)
-            local need = GetRequiredStrength(select(2, GetStats()))
-            while GetStats() < need and State[flagKey] do
-                FireRep(fast and 100 or 31)
-                task.wait(fast and 0.01 or 0.05)
+
+            local _, currentReb = GetStats()
+            local need = GetRequiredStrength(currentReb)
+
+            local batch = fast and 150 or 40
+            local delay = fast and 0.008 or 0.04
+
+            while State.Alive and State[flagKey] do
+                local str = select(1, GetStats())
+                if str >= need then break end
+                FireRep(batch)
+                task.wait(delay)
             end
+
             if not State[flagKey] then break end
+
             local _, before = GetStats()
             local rEvents = RS:FindFirstChild("rEvents")
             local rr = rEvents and rEvents:FindFirstChild("rebirthRemote")
-            if not rr then break end
+            if not rr then
+                task.wait(1)
+                continue
+            end
+
             local attempts = 0
             repeat
                 pcall(function() rr:InvokeServer("rebirthRequest") end)
-                task.wait(fast and 0.1 or 0.3)
+                task.wait(fast and 0.07 or 0.25)
                 attempts = attempts + 1
-            until select(2, GetStats()) > before or not State[flagKey] or attempts > 20
+            until select(2, GetStats()) > before or not State[flagKey] or attempts > (fast and 15 or 25)
+
             if State.ReequipWeightAfterRebirth then
-                task.wait(0.5)
+                task.wait(fast and 0.25 or 0.5)
                 pcall(EquipWeightOnce)
             end
-            task.wait(fast and 0.3 or 1)
+
+            task.wait(fast and 0.15 or 0.6)
         end
     end)
 end
 
--- === CONTADOR DE RENAS ===
 local RebirthCounter = { Start = nil, Last = nil, Reb = nil }
 local function UpdateRebirthCounter()
     local _, reb = GetStats()
@@ -739,7 +711,6 @@ local function UpdateRebirthCounter()
     end
 end
 
--- === JUGADORES / KILL ===
 local function IsWhitelisted(plr)
     if State.AutoWhitelistFriends and player:IsFriendsWith(plr.UserId) then return true end
     return State.AutoKillWhitelist[plr.UserId] == true
@@ -755,10 +726,9 @@ local function StartAutoKill()
                 local hrp = char and char:FindFirstChild("HumanoidRootPart")
                 if not hrp then return end
 
-                -- Target Kill primero
                 if State.KillTargetEnabled and State.KillTarget then
                     local targetPlr = Players:FindFirstChild(State.KillTarget)
-                    if targetPlr and targetPlr.Character and targetPlr ~= player then
+                    if targetPlr and targetPlr.Character and targetPlr \~= player then
                         local thrp = targetPlr.Character:FindFirstChild("HumanoidRootPart")
                         local hum = targetPlr.Character:FindFirstChildOfClass("Humanoid")
                         if thrp and hum and hum.Health > 0 then
@@ -774,10 +744,9 @@ local function StartAutoKill()
                     end
                 end
 
-                -- Auto Kill normal
                 if State.AutoKill then
                     for _, plr in ipairs(Players:GetPlayers()) do
-                        if plr ~= player and not IsWhitelisted(plr) and plr.Character then
+                        if plr \~= player and not IsWhitelisted(plr) and plr.Character then
                             local thrp = plr.Character:FindFirstChild("HumanoidRootPart")
                             local hum = plr.Character:FindFirstChildOfClass("Humanoid")
                             if thrp and hum and hum.Health > 0 then
@@ -800,7 +769,6 @@ local function StartAutoKill()
     end)
 end
 
--- === EVENTO DE NAVIDAD (SIN LÓGICA CONFIRMADA) ===
 local function FindChristmasObjects()
     local found = {}
     for _, obj in ipairs(Workspace:GetDescendants()) do
@@ -835,7 +803,7 @@ local function StartChristmas()
     end)
 end
 
--- === BARRAS DE VIDA (jugadores, no bosses) ===
+-- ========== BARRAS DE VIDA (SE MANTIENE) ==========
 local healthGui = Instance.new("ScreenGui")
 healthGui.Name = "IsaiasHealthBars"
 healthGui.ResetOnSpawn = false
@@ -911,7 +879,7 @@ local function RefreshHealthBars()
     end
     if State.ShowHealth then
         for _, plr in ipairs(Players:GetPlayers()) do
-            if plr ~= player and plr.Character then CreateHealthBar(plr) end
+            if plr \~= player and plr.Character then CreateHealthBar(plr) end
         end
     end
 end
@@ -924,7 +892,6 @@ Track(RunService.Heartbeat:Connect(function()
     if State.ShowHealth then UpdateHealthBars() end
 end))
 
--- === ANTI LAG ===
 local antiLagThread = nil
 local function StartAntiLag()
     if antiLagThread then return end
@@ -950,7 +917,6 @@ local function StartAntiLag()
     end)
 end
 
--- === VENTANA ARRASTRABLE ===
 local function MakeDraggable(gui)
     if not gui or not gui:IsA("GuiObject") then return end
     local dragging, dragStart, startPos
@@ -972,7 +938,6 @@ local function MakeDraggable(gui)
     end)
 end
 
--- === CALCULADORA ===
 local function CalcRebirthsNeeded(currentStr, currentReb)
     local needed = 0
     local reb = currentReb
@@ -990,7 +955,6 @@ local function CalcRebirthsNeeded(currentStr, currentReb)
     return needed, reb
 end
 
--- === TELEPORT A PORTALES ===
 local PORTAL = { Saved = nil }
 local function SavePortalPos()
     local hrp = GetHRP()
@@ -1010,7 +974,6 @@ local function TeleportToPortal()
     end
 end
 
--- === GIMNASIO CERO ===
 local GYM = { Saved = nil }
 local function SaveGymPos()
     local hrp = GetHRP()
@@ -1030,7 +993,6 @@ local function TeleportToGym()
     end
 end
 
--- === OPTIMIZAR RENDIMIENTO ===
 local PERF = { Original = {} }
 local function OptimizeGraphics()
     if State.LowGraphics then return end
@@ -1058,7 +1020,6 @@ local function RestoreGraphics()
     Notify("Rendimiento", "Gráficos restaurados.")
 end
 
--- === UI (pestañas) ===
 local Window
 pcall(function()
     Window = library:CreateWindow({
@@ -1075,7 +1036,6 @@ local function SafeCall(fn, ...)
     return ok and res or nil
 end
 
--- Pestaña: FARM & REPS
 if Window then
     local tabFarm = SafeCall(function() return Window:Tab({ Title = "Farm & Reps", Icon = "dumbbell" }) end)
     if tabFarm then
@@ -1109,7 +1069,6 @@ if Window then
         }) end)
     end
 
-    -- Pestaña: REBIRTHS
     local tabReb = SafeCall(function() return Window:Tab({ Title = "Rebirths", Icon = "refresh-cw" }) end)
     if tabReb then
         SafeCall(function() tabReb:Toggle({
@@ -1139,8 +1098,7 @@ if Window then
         }) end)
     end
 
-    -- Pestaña: PETS
-    local tabPets = SafeCall(function() return Window:Tab({ Title = "Pets", Icon = "paw-print" }) end)
+     local tabPets = SafeCall(function() return Window:Tab({ Title = "Pets", Icon = "paw-print" }) end)
     if tabPets then
         SafeCall(function() tabPets:Input({
             Title = "Mascotas a vender (separadas por coma)",
@@ -1169,7 +1127,6 @@ if Window then
         }) end)
     end
 
-    -- Pestaña: CHAOS PACK
     local tabChaos = SafeCall(function() return Window:Tab({ Title = "Pack del Caos", Icon = "flame" }) end)
     if tabChaos then
         SafeCall(function() tabChaos:Toggle({
@@ -1192,7 +1149,6 @@ if Window then
         }) end)
     end
 
-    -- Pestaña: KILLS & BRAWL
     local tabKills = SafeCall(function() return Window:Tab({ Title = "Kills & Brawl", Icon = "skull" }) end)
     if tabKills then
         SafeCall(function() tabKills:Toggle({
@@ -1208,7 +1164,7 @@ if Window then
         SafeCall(function() tabKills:Input({
             Title = "Nombre del objetivo (Target Kill)",
             Value = "",
-            Callback = function(txt) State.KillTarget = (txt ~= "" and txt) or nil end,
+            Callback = function(txt) State.KillTarget = (txt \~= "" and txt) or nil end,
         }) end)
         SafeCall(function() tabKills:Toggle({
             Title = "🎯 Target Kill",
@@ -1222,7 +1178,6 @@ if Window then
         }) end)
     end
 
-    -- Pestaña: JUGADOR
     local tabPlayer = SafeCall(function() return Window:Tab({ Title = "Jugador", Icon = "user" }) end)
     if tabPlayer then
         SafeCall(function() tabPlayer:Slider({
@@ -1270,7 +1225,6 @@ if Window then
         }) end)
     end
 
-    -- Pestaña: UTILIDADES
     local tabUtil = SafeCall(function() return Window:Tab({ Title = "Utilidades", Icon = "wrench" }) end)
     if tabUtil then
         SafeCall(function() tabUtil:Button({
@@ -1295,7 +1249,6 @@ if Window then
         }) end)
     end
 
-    -- Pestaña: EVENTO NAVIDAD (sin lógica remota confirmada)
     local tabXmas = SafeCall(function() return Window:Tab({ Title = "Evento Navidad", Icon = "gift" }) end)
     if tabXmas then
         SafeCall(function() tabXmas:Toggle({
@@ -1311,8 +1264,6 @@ if Window then
     end
 end
 
--- === CONEXIONES y bucles ===
--- Noclip + InfJump
 Track(RunService.Stepped:Connect(function()
     if State.Noclip then
         local char = player.Character
@@ -1331,14 +1282,12 @@ Track(UIS.JumpRequest:Connect(function()
     end
 end))
 
--- Anti-AFK
 Track(player.Idled:Connect(function()
     if State.AntiAFK then
         pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end)
     end
 end))
 
--- FPS / Ping / Contador de renas
 local lastFpsTime = tick()
 local lastFrames = 0
 Track(RunService.Heartbeat:Connect(function()
@@ -1352,7 +1301,6 @@ Track(RunService.Heartbeat:Connect(function()
     end
 end))
 
--- Auto Spin Wheel
 task.spawn(function()
     while State.Alive do
         if State.AutoSpinWheel then
@@ -1366,7 +1314,6 @@ task.spawn(function()
     end
 end)
 
--- === DESTROY ===
 env.IsaiasHubDestroy = function()
     State.Alive = false
     for _, c in ipairs(Connections) do
