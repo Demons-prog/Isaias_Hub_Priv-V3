@@ -677,8 +677,23 @@ local function DoRebirthLoop(flagKey, usePacks, fast)
             local rEvents = RS:FindFirstChild("rEvents")
             local rr = rEvents and rEvents:FindFirstChild("rebirthRemote")
             if not rr then
-                task.wait(1)
-                continue
+    task.wait(1)
+else
+    local attempts = 0
+    repeat
+        pcall(function() rr:InvokeServer("rebirthRequest") end)
+        task.wait(fast and 0.07 or 0.25)
+        attempts = attempts + 1
+    until select(2, GetStats()) > before or not State[flagKey] or attempts > (fast and 15 or 25)
+
+    if State.ReequipWeightAfterRebirth then
+        task.wait(fast and 0.25 or 0.5)
+        pcall(EquipWeightOnce)
+    end
+
+    task.wait(fast and 0.15 or 0.6)
+                end
+                
             end
 
             local attempts = 0
